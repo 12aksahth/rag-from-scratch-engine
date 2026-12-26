@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 import os
 from dataclasses import dataclass
 from pathlib import Path
@@ -9,9 +10,11 @@ from pathlib import Path
 from dotenv import load_dotenv
 
 VALID_CHUNK_STRATEGIES = frozenset({"fixed", "overlapping", "recursive"})
-VALID_SIMILARITY_METRICS = frozenset({"cosine", "euclidean"})
+VALID_SIMILARITY_METRICS = frozenset({"cosine", "dot", "euclidean"})
 VALID_EMBEDDING_PROVIDERS = frozenset({"deterministic", "sentence-transformers"})
 VALID_LLM_PROVIDERS = frozenset({"deterministic", "openai-compatible"})
+VALID_RETRIEVAL_STRATEGIES = frozenset({"dense", "sparse", "hybrid_weighted", "rrf"})
+VALID_RERANK_STRATEGIES = frozenset({"none", "score", "weighted"})
 
 
 def _parse_bool(value: str | None, default: bool) -> bool:
@@ -39,6 +42,15 @@ class RAGSettings:
 
     top_k: int = 3
     similarity_metric: str = "cosine"
+    retrieval_strategy: str = "dense"
+    use_persistent_store: bool = False
+    vector_store_dir: str | None = None
+    dense_weight: float = 0.5
+    sparse_weight: float = 0.5
+    rrf_k: int = 60
+    bm25_k1: float = 1.5
+    bm25_b: float = 0.75
+    rerank_strategy: str = "none"
 
     llm_provider: str = "deterministic"
     llm_api_key: str | None = None
@@ -73,6 +85,38 @@ class RAGSettings:
                 f"Unsupported similarity_metric {self.similarity_metric!r}. "
                 f"Expected one of {sorted(VALID_SIMILARITY_METRICS)}."
             )
+        if self.retrieval_strategy not in VALID_RETRIEVAL_STRATEGIES:
+            raise ValueError(
+                f"Unsupported retrieval_strategy {self.retrieval_strategy!r}. "
+                f"Expected one of {sorted(VALID_RETRIEVAL_STRATEGIES)}."
+            )
+        if self.rerank_strategy not in VALID_RERANK_STRATEGIES:
+            raise ValueError(
+                f"Unsupported rerank_strategy {self.rerank_strategy!r}. "
+                f"Expected one of {sorted(VALID_RERANK_STRATEGIES)}."
+            )
+        if isinstance(self.rrf_k, bool) or self.rrf_k <= 0:
+            raise ValueError("rrf_k must be a positive integer.")
+        for name, val in [
+            ("dense_weight", self.dense_weight),
+            ("sparse_weight", self.sparse_weight),
+            ("bm25_k1", self.bm25_k1),
+            ("bm25_b", self.bm25_b),
+            ("llm_temperature", self.llm_temperature),
+            ("max_file_size_mb", self.max_file_size_mb),
+        ]:
+            if isinstance(val, bool) or not math.isfinite(val):
+                raise ValueError(f"{name} must be a finite number.")
+        if (
+            self.dense_weight < 0
+            or self.sparse_weight < 0
+            or (self.dense_weight + self.sparse_weight) <= 0
+        ):
+            raise ValueError(
+                "dense_weight and sparse_weight must be non-negative with a positive sum."
+            )
+        if self.bm25_k1 < 0 or not 0.0 <= self.bm25_b <= 1.0:
+            raise ValueError("bm25_k1 must be >= 0 and bm25_b must be in [0.0, 1.0].")
         if self.llm_provider not in VALID_LLM_PROVIDERS:
             raise ValueError(
                 f"Unsupported llm_provider {self.llm_provider!r}. "

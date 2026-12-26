@@ -7,14 +7,16 @@ database; persistence and ANN/BM25 indexing are planned for Phase 2.
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
+from typing import Any
 
 import numpy as np
 from numpy.typing import NDArray
 
 from backend.chunking.models import Chunk
+from backend.retrieval.filters import matches_filter, validate_filter
 from backend.vector_store.base import VectorRecord, VectorSearchResult, VectorStore
-from backend.vector_store.math import VectorMathError, top_k_search
+from backend.vector_store.math import VectorMathError, batch_top_k_search, top_k_search
 
 
 class InMemoryVectorStore(VectorStore):
@@ -86,6 +88,23 @@ class InMemoryVectorStore(VectorStore):
             return None
         return self._records[pos]
 
+    def delete(self, record_ids: Sequence[str]) -> int:
+        if not record_ids:
+            return 0
+        to_delete = set(record_ids)
+        kept: list[VectorRecord] = [r for r in self._records if r.record_id not in to_delete]
+        removed = len(self._records) - len(kept)
+        if removed == 0:
+            return 0
+        self._records = kept
+        self._id_to_index = {r.record_id: idx for idx, r in enumerate(self._records)}
+        if self._records:
+            self._matrix = np.vstack([r.embedding for r in self._records]).astype(np.float32)
+        else:
+            self._matrix = None
+            self._dimension = None
+        return removed
+
     def list_records(self) -> list[VectorRecord]:
         return list(self._records)
 
@@ -98,26 +117,123 @@ class InMemoryVectorStore(VectorStore):
         *,
         top_k: int = 3,
         metric: str = "cosine",
+        metadata_filter: Mapping[str, Any] | Any = None,
+        score_threshold: float | None = None,
     ) -> list[VectorSearchResult]:
         if top_k <= 0:
             raise ValueError("top_k must be a positive integer.")
+        validate_filter(metadata_filter)
         if self._matrix is None or not self._records:
             return []
 
-        ranked = top_k_search(query_embedding, self._matrix, k=top_k, metric=metric)
+        search_k = len(self._records) if score_threshold is not None else top_k
+        if metadata_filter is not None:
+            eligible_indices = [
+                idx
+                for idx, rec in enumerate(self._records)
+                if matches_filter(rec.chunk.metadata, metadata_filter, validate=False)
+            ]
+            if not eligible_indices:
+                return []
+            sub_matrix = self._matrix[eligible_indices]
+            ranked_local = top_k_search(
+                query_embedding,
+                sub_matrix,
+                k=len(eligible_indices) if score_threshold is not None else top_k,
+                metric=metric,
+            )
+            ranked = [(eligible_indices[local_idx], score) for local_idx, score in ranked_local]
+        else:
+            ranked = top_k_search(query_embedding, self._matrix, k=search_k, metric=metric)
+
+        metric_key = metric.strip().lower()
         results: list[VectorSearchResult] = []
-        for rank, (row_idx, score) in enumerate(ranked, start=1):
+        for row_idx, score in ranked:
+            if score_threshold is not None:
+                if metric_key == "euclidean" and score > score_threshold:
+                    continue
+                if metric_key in {"cosine", "dot"} and score < score_threshold:
+                    continue
             record = self._records[row_idx]
             results.append(
                 VectorSearchResult(
                     chunk=record.chunk,
                     score=score,
-                    metric=metric.strip().lower(),
-                    rank=rank,
+                    metric=metric_key,
+                    rank=len(results) + 1,
                     metadata=dict(record.chunk.metadata),
                 )
             )
+            if len(results) >= top_k:
+                break
         return results
+
+    def search_batch(
+        self,
+        query_embeddings: NDArray[np.float32],
+        *,
+        top_k: int = 3,
+        metric: str = "cosine",
+        metadata_filter: Mapping[str, Any] | Any = None,
+        score_threshold: float | None = None,
+    ) -> list[list[VectorSearchResult]]:
+        """Vectorized batch search over the contiguous in-memory matrix."""
+        if top_k <= 0:
+            raise ValueError("top_k must be a positive integer.")
+        validate_filter(metadata_filter)
+        q_arr = np.asarray(query_embeddings, dtype=np.float32)
+        if q_arr.ndim == 1:
+            q_arr = q_arr.reshape(1, -1)
+        if self._matrix is None or not self._records:
+            return [[] for _ in range(q_arr.shape[0])]
+
+        search_k = len(self._records) if score_threshold is not None else top_k
+        if metadata_filter is not None:
+            eligible_indices = [
+                idx
+                for idx, rec in enumerate(self._records)
+                if matches_filter(rec.chunk.metadata, metadata_filter, validate=False)
+            ]
+            if not eligible_indices:
+                return [[] for _ in range(q_arr.shape[0])]
+            sub_matrix = self._matrix[eligible_indices]
+            batch_ranked = batch_top_k_search(
+                q_arr,
+                sub_matrix,
+                k=len(eligible_indices) if score_threshold is not None else top_k,
+                metric=metric,
+            )
+            mapped_batch = [
+                [(eligible_indices[local_idx], score) for local_idx, score in ranked]
+                for ranked in batch_ranked
+            ]
+        else:
+            mapped_batch = batch_top_k_search(q_arr, self._matrix, k=search_k, metric=metric)
+
+        metric_key = metric.strip().lower()
+        all_results: list[list[VectorSearchResult]] = []
+        for ranked in mapped_batch:
+            q_results: list[VectorSearchResult] = []
+            for row_idx, score in ranked:
+                if score_threshold is not None:
+                    if metric_key == "euclidean" and score > score_threshold:
+                        continue
+                    if metric_key in {"cosine", "dot"} and score < score_threshold:
+                        continue
+                record = self._records[row_idx]
+                q_results.append(
+                    VectorSearchResult(
+                        chunk=record.chunk,
+                        score=score,
+                        metric=metric_key,
+                        rank=len(q_results) + 1,
+                        metadata=dict(record.chunk.metadata),
+                    )
+                )
+                if len(q_results) >= top_k:
+                    break
+            all_results.append(q_results)
+        return all_results
 
     def clear(self) -> None:
         self._records.clear()

@@ -27,8 +27,36 @@ Run the test suite:
 .\.venv\Scripts\python.exe -m pytest --cov=backend --cov-report=term-missing
 ```
 
+## Phase 2 Scope — Advanced Retrieval Engine
+
+Phase 2 extends the core RAG engine with custom, measurable retrieval algorithms:
+
+- **Persistent Vector Store**: `PersistentVectorStore` using versioned JSON manifest + `.npy` matrix, atomic file writes, SHA-256 integrity checks, update/delete/batch ops, and index rebuild.
+- **Advanced Dense Retrieval**: `AdvancedDenseRetriever` supporting `cosine`, `dot`, and `euclidean` metrics, vectorized batch queries, score thresholds, and metadata filters.
+- **BM25 Sparse Retrieval**: `BM25Retriever` implemented from scratch with `Tokenizer` abstraction, incremental add/delete, and configurable `k1` / `b`.
+- **Hybrid Retrieval & RRF**: `HybridRetriever`, `reciprocal_rank_fusion`, and `weighted_score_fusion` (min-max normalized) supporting `dense`, `sparse`, `hybrid_weighted`, and `rrf`.
+- **Metadata Filtering**: Safe, non-`eval()` filter engine supporting `$eq`, `$ne`, `$gt`, `$lt`, `$gte`, `$lte`, `$in`, `$not_in`, `$and`, and `$or`.
+- **Reranking**: `ScoreReranker`, `WeightedFeatureReranker`, and optional `CrossEncoderReranker`.
+- **Approximate Nearest-Neighbor Indexing**: `LSHIndex` (multi-table random hyperplane LSH) with recall and latency comparison against exact search.
+- **Evaluation & Benchmark Laboratory**: Precision@K, Recall@K, MRR, DCG@K, nDCG@K, Hit Rate@K, MAP, and reproducible benchmarks under `benchmarks/`.
+
+Run Phase 2 examples and benchmarks:
+
+```powershell
+.\.venv\Scripts\python.exe examples\run_phase2_examples.py
+.\.venv\Scripts\python.exe benchmarks\run_benchmarks.py
+```
+
 ## Documentation
 
-- [Architecture](docs/ARCHITECTURE.md)
+- [Architecture (Phase 1)](docs/ARCHITECTURE.md)
+- [Phase 2 Architecture](docs/phase2_architecture.md)
+- [BM25 Explained](docs/bm25_explained.md)
+- [Hybrid Retrieval](docs/hybrid_retrieval.md)
+- [Reranking](docs/reranking.md)
+- [Approximate Nearest Neighbors](docs/approximate_nearest_neighbors.md)
+- [Evaluation Metrics](docs/evaluation_metrics.md)
+- [Benchmark Methodology](docs/benchmark_methodology.md)
+- [Industry Comparison](docs/industry_comparison.md)
 - [Five-Phase Roadmap](docs/ROADMAP.md)
 - [Development Guide](docs/DEVELOPMENT.md)

@@ -86,6 +86,7 @@ def top_k_search(
 
     For ``metric="cosine"``, scores are cosine similarities in [-1.0, 1.0] sorted
     descending (most similar first).
+    For ``metric="dot"``, scores are raw inner products sorted descending.
     For ``metric="euclidean"``, scores are Euclidean distances in [0.0, inf) sorted
     ascending (closest first).
     """
@@ -118,14 +119,78 @@ def top_k_search(
             scores = np.where(denom > _EPS, dots / denom, 0.0)
             scores = np.clip(scores, -1.0, 1.0)
         order = np.argsort(-scores, kind="mergesort")
+    elif metric_key == "dot":
+        scores = mat @ q
+        order = np.argsort(-scores, kind="mergesort")
     elif metric_key == "euclidean":
         diffs = mat - q
         scores = np.sqrt(np.sum(diffs * diffs, axis=1))
         order = np.argsort(scores, kind="mergesort")
     else:
         raise VectorMathError(
-            f"Unsupported similarity metric {metric!r}. Expected 'cosine' or 'euclidean'."
+            f"Unsupported similarity metric {metric!r}. Expected 'cosine', 'dot', or 'euclidean'."
         )
 
     limit = min(k, mat.shape[0])
     return [(int(idx), float(scores[idx])) for idx in order[:limit]]
+
+
+def batch_top_k_search(
+    queries: ArrayLike,
+    vectors: ArrayLike,
+    k: int,
+    *,
+    metric: str = "cosine",
+) -> list[list[tuple[int, float]]]:
+    """Vectorized top-K search for a 2D batch of query vectors (Q, D) against (N, D)."""
+    if k <= 0:
+        raise ValueError("k must be a positive integer.")
+
+    q_mat = np.asarray(queries, dtype=np.float64)
+    if q_mat.ndim != 2 or q_mat.shape[0] == 0 or q_mat.shape[1] == 0:
+        raise VectorMathError(f"Expected non-empty 2D queries matrix, got shape {q_mat.shape}.")
+    if not np.all(np.isfinite(q_mat)):
+        raise VectorMathError("Queries matrix contains NaN or Inf values.")
+
+    mat = np.asarray(vectors, dtype=np.float64)
+    if mat.size == 0:
+        return [[] for _ in range(q_mat.shape[0])]
+    if mat.ndim != 2:
+        raise VectorMathError(f"Expected 2D matrix for vectors, got shape {mat.shape}.")
+    if mat.shape[1] != q_mat.shape[1]:
+        raise VectorMathError(
+            f"Dimension mismatch: queries have {q_mat.shape[1]} dims, "
+            f"vectors have {mat.shape[1]} dims."
+        )
+    if not np.all(np.isfinite(mat)):
+        raise VectorMathError("Vector matrix contains NaN or Inf values.")
+
+    metric_key = metric.strip().lower()
+    if metric_key == "cosine":
+        q_norms = np.sqrt(np.sum(q_mat * q_mat, axis=1, keepdims=True))
+        v_norms = np.sqrt(np.sum(mat * mat, axis=1, keepdims=True)).T
+        dots = q_mat @ mat.T
+        denom = q_norms * v_norms
+        score_mat = np.where(denom > _EPS, dots / denom, 0.0)
+        score_mat = np.clip(score_mat, -1.0, 1.0)
+        descending = True
+    elif metric_key == "dot":
+        score_mat = q_mat @ mat.T
+        descending = True
+    elif metric_key == "euclidean":
+        q_sq = np.sum(q_mat * q_mat, axis=1, keepdims=True)
+        v_sq = np.sum(mat * mat, axis=1, keepdims=True).T
+        sq_dists = np.maximum(q_sq + v_sq - 2.0 * (q_mat @ mat.T), 0.0)
+        score_mat = np.sqrt(sq_dists)
+        descending = False
+    else:
+        raise VectorMathError(
+            f"Unsupported similarity metric {metric!r}. Expected 'cosine', 'dot', or 'euclidean'."
+        )
+
+    limit = min(k, mat.shape[0])
+    results: list[list[tuple[int, float]]] = []
+    for row in score_mat:
+        order = np.argsort(-row if descending else row, kind="mergesort")
+        results.append([(int(idx), float(row[idx])) for idx in order[:limit]])
+    return results
