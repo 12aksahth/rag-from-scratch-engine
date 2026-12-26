@@ -47,10 +47,35 @@ Run Phase 2 examples and benchmarks:
 .\.venv\Scripts\python.exe benchmarks\run_benchmarks.py
 ```
 
+## Phase 3 Scope — Advanced RAG & Intelligence Engine
+
+Phase 3 adds query intelligence, hierarchical/windowed retrieval, context engineering, knowledge graph RAG, multi-hop retrieval, and self-reflective corrective RAG:
+
+- **Query Intelligence** (`backend/intelligence/`): `QueryAnalyzer` (intent, complexity, entities, ambiguity), `QueryRewriter`, `QueryDecomposer` (with cycle detection), `DeterministicHyDEGenerator` / `LLMHyDEGenerator`, and `QueryRouter`.
+- **Advanced Retrieval** (`backend/retrieval/advanced/`): `ParentChildRetriever`, `SentenceWindowRetriever`, `MultiQueryRetriever`, and `AdaptiveRetriever`.
+- **Context Engineering** (`backend/context/`): `ContextualCompressor` (with untrusted instruction sanitization), `mmr_select` (Maximal Marginal Relevance), and `ContextPacker` (token-budget packing + audit decisions).
+- **Knowledge Graph RAG** (`backend/knowledge_graph/`): `HeuristicRelationExtractor` and `KnowledgeGraph` with bounded BFS traversal, provenance tracking, and conflict detection.
+- **Multi-Hop & Corrective RAG** (`backend/orchestration/`): `MultiHopRetriever`, `CorrectiveRAGController` (bounded retries + abstention), and `AdvancedRAGPipeline` with full `ExecutionTraceStep` reporting.
+- **Phase 3 Evaluation & Benchmarks**: `backend/evaluation/phase3_metrics.py` and `benchmarks/phase3_benchmarks.py`.
+
+Run Phase 3 examples and benchmarks:
+
+```powershell
+.\.venv\Scripts\python.exe examples\run_phase3_examples.py
+.\.venv\Scripts\python.exe benchmarks\run_phase3_benchmarks.py
+```
+
 ## Documentation
 
 - [Architecture (Phase 1)](docs/ARCHITECTURE.md)
 - [Phase 2 Architecture](docs/phase2_architecture.md)
+- [Phase 3 Architecture](docs/phase3_architecture.md)
+- [Query Intelligence](docs/query_intelligence.md)
+- [Context Engineering & MMR](docs/context_engineering.md)
+- [Multi-Hop & Knowledge Graph RAG](docs/multi_hop_and_graph_rag.md)
+- [Corrective RAG](docs/corrective_rag.md)
+- [Phase 3 Evaluation & Benchmarks](docs/phase3_evaluation_and_benchmarks.md)
+- [Phase 3 Industry & Research Comparison](docs/phase3_industry_comparison.md)
 - [BM25 Explained](docs/bm25_explained.md)
 - [Hybrid Retrieval](docs/hybrid_retrieval.md)
 - [Reranking](docs/reranking.md)
