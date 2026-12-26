@@ -11,6 +11,7 @@ from backend.orchestration.models import (
     MultiHopResult,
 )
 from backend.orchestration.multi_hop import MultiHopRetriever
+from backend.orchestration.phase4_pipeline import Phase4RAGPipeline, Phase4RAGResponse
 from backend.orchestration.pipeline import AdvancedRAGPipeline
 
 __all__ = [
@@ -24,5 +25,7 @@ __all__ = [
     "HopEvidence",
     "MultiHopResult",
     "MultiHopRetriever",
+    "Phase4RAGPipeline",
+    "Phase4RAGResponse",
     "RetrievalQualityEvaluator",
 ]

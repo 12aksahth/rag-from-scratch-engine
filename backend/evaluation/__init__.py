@@ -1,5 +1,14 @@
-"""Retrieval and Phase 3 evaluation metrics and reporting framework."""
+"""Retrieval, Phase 3, and Phase 4 evaluation metrics and runner framework."""
 
+from backend.evaluation.evaluation_runner import (
+    CaseDiagnostic,
+    Phase4EvalCase,
+    Phase4EvalDataset,
+    Phase4EvaluationRunner,
+    SystemEvalOutput,
+    SystemEvalSummary,
+    build_phase4_eval_dataset,
+)
 from backend.evaluation.metrics import (
     EvaluationReport,
     QueryEvaluationResult,
@@ -23,19 +32,55 @@ from backend.evaluation.phase3_metrics import (
     faithfulness_proxy,
     multi_hop_completion_rate,
 )
+from backend.evaluation.phase4_metrics import (
+    JudgeVerdict,
+    LLMJudge,
+    abstention_accuracy,
+    answer_correctness_score,
+    answer_relevancy_score,
+    citation_coverage,
+    citation_precision,
+    citation_recall,
+    completeness_score,
+    conciseness_score,
+    context_utilization,
+    contradiction_detection_rate,
+    hallucination_detection_metrics,
+    unsupported_claim_rate,
+)
 
 __all__ = [
+    "CaseDiagnostic",
     "EvaluationReport",
+    "JudgeVerdict",
+    "LLMJudge",
+    "Phase4EvalCase",
+    "Phase4EvalDataset",
+    "Phase4EvaluationRunner",
     "QueryEvaluationResult",
     "QueryJudgment",
     "RetrievalEvaluator",
+    "SystemEvalOutput",
+    "SystemEvalSummary",
+    "abstention_accuracy",
+    "answer_correctness_score",
+    "answer_relevancy_score",
     "answerability_accuracy",
     "average_precision",
+    "build_phase4_eval_dataset",
+    "citation_coverage",
+    "citation_precision",
+    "citation_recall",
     "classification_accuracy",
+    "completeness_score",
+    "conciseness_score",
     "context_precision",
     "context_recall",
+    "context_utilization",
+    "contradiction_detection_rate",
     "dcg_at_k",
     "faithfulness_proxy",
+    "hallucination_detection_metrics",
     "hit_rate_at_k",
     "mean_average_precision",
     "mean_reciprocal_rank",
@@ -44,4 +89,5 @@ __all__ = [
     "precision_at_k",
     "recall_at_k",
     "reciprocal_rank",
+    "unsupported_claim_rate",
 ]

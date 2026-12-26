@@ -65,11 +65,40 @@ Run Phase 3 examples and benchmarks:
 .\.venv\Scripts\python.exe benchmarks\run_phase3_benchmarks.py
 ```
 
+## Phase 4 Scope — Generation, Evaluation & Security Engine
+
+Phase 4 adds production-minded generation reliability, claim-level citation grounding, hallucination/contradiction detection, security defenses, observability, and reproducible evaluation:
+
+- **Advanced Generation** (`backend/generation/`): `RetryPolicy` (bounded exponential backoff with jitter), `FallbackGenerator`, `LocalModelAdapter` / `DeterministicLocalGenerator`, `StructuredOutputValidator` + `generate_structured` (bounded JSON repair), `stream_generate`, and normalized provider errors (`ProviderAuthenticationError`, `ProviderRateLimitError`, `ProviderTimeoutError`, `MalformedProviderResponseError`).
+- **Grounding & Citations** (`backend/grounding/`): `DeterministicClaimExtractor`, `CitationParser`, `CitationValidator` (rejects unknown/malformed citations), `CitationFormatter`, and `EvidenceAttributor`.
+- **Reliability & Verification** (`backend/reliability/`): `HeuristicFaithfulnessVerifier`, `ContradictionDetector`, `UncertaintyEstimator`, `AbstentionPolicy`, and bounded `VerificationLoop`.
+- **Security Engine** (`backend/security/`): `PromptInjectionDetector`, `wrap_untrusted_context`, `SecretScanner` / `redact_secrets`, `PIIDetector` / `redact_pii`, `InputValidator`, `OutputValidator`, and `SecurityPolicy`.
+- **Observability & Cost Tracking** (`backend/observability/`): `PipelineTracer`, `InMemoryEventRecorder`, `LoggingEventRecorder` (secret-redacting), and explicit `CostCalculator`.
+- **Phase 4 Evaluation & Pipeline** (`backend/evaluation/phase4_metrics.py`, `evaluation_runner.py`, `backend/orchestration/phase4_pipeline.py`): `Phase4RAGPipeline`, versioned `Phase4EvalDataset`, JSON/Markdown reporting, and `benchmarks/run_phase4_benchmarks.py`.
+
+Run Phase 4 examples and benchmarks:
+
+```powershell
+.\.venv\Scripts\python.exe examples\run_phase4_examples.py
+.\.venv\Scripts\python.exe benchmarks\run_phase4_benchmarks.py
+```
+
+### Security Limitations
+Pattern-based prompt-injection and PII detectors reduce risk but cannot guarantee 100% detection against novel obfuscated inputs; always pair with least-privilege execution boundaries.
+
 ## Documentation
 
 - [Architecture (Phase 1)](docs/ARCHITECTURE.md)
 - [Phase 2 Architecture](docs/phase2_architecture.md)
 - [Phase 3 Architecture](docs/phase3_architecture.md)
+- [Phase 4 Architecture](docs/phase4_architecture.md)
+- [Generation Engine](docs/generation_engine.md)
+- [Grounded Generation & Citations](docs/grounded_generation_and_citations.md)
+- [Hallucination & Reliability](docs/hallucination_and_reliability.md)
+- [Phase 4 Evaluation](docs/phase4_evaluation.md)
+- [Phase 4 Security](docs/phase4_security.md)
+- [Observability & Cost Tracking](docs/observability_and_cost_tracking.md)
+- [Phase 4 Benchmarks](docs/phase4_benchmarks.md)
 - [Query Intelligence](docs/query_intelligence.md)
 - [Context Engineering & MMR](docs/context_engineering.md)
 - [Multi-Hop & Knowledge Graph RAG](docs/multi_hop_and_graph_rag.md)
